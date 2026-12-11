@@ -13,6 +13,7 @@ import 'package:toll_engine/toll_engine.dart';
 
 Map<String, dynamic> _pathJson({
   required int distanceM,
+  int? tollDistanceM,
   required int durationS,
   required int tolls,
   required String road,
@@ -24,7 +25,7 @@ Map<String, dynamic> _pathJson({
       'cost': {
         'duration': '$durationS',
         'tolls': '$tolls',
-        'toll_distance': '$distanceM',
+        'toll_distance': '${tollDistanceM ?? (tolls == 0 ? 0 : distanceM)}',
       },
       'steps': [
         {
@@ -218,8 +219,9 @@ void main() {
               '35' => [
                   _pathJson(
                     distanceM: 625000,
+                    tollDistanceM: 91,
                     durationS: 42000,
-                    tolls: 0,
+                    tolls: 20,
                     road: 'G104',
                     cities: ['杭州'],
                     points: baselinePts,
@@ -312,6 +314,6 @@ void main() {
     expect(find.text('回环验证未通过（尝试 1 次）'), findsOneWidget);
 
     await tester.scrollUntilVisible(find.textContaining('不走高速参考：625.0 km'), 300);
-    expect(find.textContaining('不走高速参考：625.0 km'), findsOneWidget);
+    expect(find.textContaining('不走高速参考：625.0 km | 700 分钟 | 过路费 ¥20'), findsOneWidget);
   });
 }

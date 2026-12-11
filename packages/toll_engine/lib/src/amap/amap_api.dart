@@ -107,17 +107,17 @@ final class AmapApi {
     ];
   }
 
-  /// `/v3/place/around`，带 `types=180300`（高速服务区），按距离排序。
+  /// `/v3/place/around`，带 `types=180300|180301|180302`（高速服务区、加油站服务区、停车区），按距离排序。
   Future<List<ServiceArea>> serviceAreasAround(
     LngLat center, {
-    int radiusM = 5000,
+    int radiusM = 50000,
   }) async {
     final json = await client.get('/v3/place/around', {
       'location': center.toAmap(),
-      'types': '180300',
+      'types': '180300|180301|180302',
       'radius': '$radiusM',
       'sortrule': 'distance',
-      'offset': '20',
+      'offset': '25',
       'page': '1',
     });
 

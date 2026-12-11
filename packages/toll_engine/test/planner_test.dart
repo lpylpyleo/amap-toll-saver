@@ -20,6 +20,7 @@ http.Response _jsonOk(Object payload) => http.Response(
 
 Map<String, dynamic> _pathJson({
   required int distanceM,
+  int? tollDistanceM,
   required int durationS,
   required int tolls,
   required String road,
@@ -31,7 +32,7 @@ Map<String, dynamic> _pathJson({
       'cost': {
         'duration': '$durationS',
         'tolls': '$tolls',
-        'toll_distance': '$distanceM',
+        'toll_distance': '${tollDistanceM ?? (tolls == 0 ? 0 : distanceM)}',
       },
       'steps': [
         {
@@ -63,7 +64,7 @@ void main() {
     const LngLat(120.5, 30.0),
   ];
 
-  test('TripPlanner discovers paths[1], pins service area, and reports toll-free ref', () async {
+  test('TripPlanner discovers paths[1], pins service area, and reports non-highway ref with bridge toll', () async {
     final mock = MockClient((req) async {
       final qp = req.url.queryParameters;
       if (req.url.path == '/v5/direction/driving') {
@@ -102,9 +103,10 @@ void main() {
               ]),
             '35' => _drivingResponse([
                 _pathJson(
-                  distanceM: 620000,
-                  durationS: 42000,
-                  tolls: 0,
+                  distanceM: 425887,
+                  tollDistanceM: 91,
+                  durationS: 30033,
+                  tolls: 20,
                   road: 'G104',
                   cities: ['杭州'],
                   points: freePts,
@@ -143,7 +145,8 @@ void main() {
     final report = await planner.planBetween(origin, dest);
     expect(report.computedAt, fixedNow);
     expect(report.baseline.tolls, 342);
-    expect(report.tollFreeReference?.tolls, 0);
+    expect(report.nonHighwayReference?.tolls, 20);
+    expect(report.nonHighwayReference?.distanceM, 425887);
     expect(report.plans, hasLength(1));
 
     final plan = report.plans.single;

@@ -72,7 +72,9 @@ final class RoutePath {
 
   double get durationMin => durationS / 60;
 
-  bool get isTollFree => tolls == 0;
+  /// 过路费为 0，或者收费路段不足总里程的 10%（如跨江桥收费的纯国道方案）。
+  bool get isNonHighway =>
+      tolls == 0 || (distanceM > 0 && tollDistanceM < distanceM * 0.1);
 
   /// 逐段过路费之和与总过路费相差小于 2 元。
   bool get tollsConsistent {

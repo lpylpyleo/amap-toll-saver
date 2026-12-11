@@ -4,6 +4,7 @@ import 'package:toll_engine/toll_engine.dart';
 RoutePath _makeRoute({
   DrivingStrategy strategy = DrivingStrategy.recommended,
   required int distanceM,
+  int? tollDistanceM,
   required int durationMin,
   required double tolls,
   required List<String> roads,
@@ -14,7 +15,7 @@ RoutePath _makeRoute({
     distanceM: distanceM,
     durationS: durationMin * 60,
     tolls: tolls,
-    tollDistanceM: distanceM,
+    tollDistanceM: tollDistanceM ?? (tolls == 0 ? 0 : distanceM),
     steps: [
       for (final road in roads)
         RouteStep(
@@ -104,6 +105,31 @@ void main() {
     expect(results[1].verdict, Verdict.fasterAndCheaper);
     expect(results[1].yuanPerHour, isNull);
     expect(results[2].verdict, Verdict.notWorth);
+  });
+
+  test('evaluate excludes national-road routes (<10% tollDistance) even with bridge toll and low rate', () {
+    final baseline = _makeRoute(
+      distanceM: 420401,
+      durationMin: 284,
+      tolls: 204,
+      roads: ['G25'],
+    );
+    final nationalWithBridgeToll = _makeRoute(
+      strategy: DrivingStrategy.noHighway,
+      distanceM: 425887,
+      tollDistanceM: 91,
+      durationMin: 500,
+      tolls: 20,
+      roads: ['G104'],
+    );
+
+    expect(nationalWithBridgeToll.isNonHighway, isTrue);
+    final results = evaluate(
+      baseline: baseline,
+      routes: [baseline, nationalWithBridgeToll],
+      hourlyRate: 30,
+    );
+    expect(results, isEmpty);
   });
 
   test('divergentSegments ignores shared trunk and short detours < 2 km', () {

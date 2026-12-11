@@ -12,7 +12,7 @@ final class PlannerConfig {
     this.hourlyRate = 60,
     this.maxPlans = 3,
     this.maxVerifyAttempts = 3,
-    this.searchRadiusM = 5000,
+    this.searchRadiusM = 50000,
   });
 
   /// 用户时薪（元/小时）。
@@ -39,7 +39,7 @@ final class TripReport {
     required this.destination,
     required this.baseline,
     required this.plans,
-    required this.tollFreeReference,
+    required this.nonHighwayReference,
     required this.requestCount,
     required this.computedAt,
   });
@@ -54,8 +54,8 @@ final class TripReport {
   /// [PlannerConfig.maxPlans] 个。空列表表示首推路线已经最划算。
   final List<PlanResult> plans;
 
-  /// 最快的免费路线，只作「不走高速要多花多久」的参考。
-  final RoutePath? tollFreeReference;
+  /// 最快的非高速路线，只作「不走高速要多花多久」的参考。
+  final RoutePath? nonHighwayReference;
 
   /// 本次比价发出的 HTTP 请求数。
   final int requestCount;
@@ -139,12 +139,12 @@ final class TripPlanner {
     final baseline = recommendedPaths.first;
     final deduped = dedupe(allPaths);
 
-    final tollFreeCandidates = deduped
-        .where((p) => p.isTollFree && p.fingerprint != baseline.fingerprint)
+    final nonHighwayCandidates = deduped
+        .where((p) => p.isNonHighway && p.fingerprint != baseline.fingerprint)
         .toList()
       ..sort((a, b) => a.durationS.compareTo(b.durationS));
-    final tollFreeReference =
-        tollFreeCandidates.isEmpty ? null : tollFreeCandidates.first;
+    final nonHighwayReference =
+        nonHighwayCandidates.isEmpty ? null : nonHighwayCandidates.first;
 
     final selected = evaluate(
       baseline: baseline,
@@ -175,7 +175,7 @@ final class TripPlanner {
       destination: destination,
       baseline: baseline,
       plans: plans,
-      tollFreeReference: tollFreeReference,
+      nonHighwayReference: nonHighwayReference,
       requestCount: api.client.requestCount - startCount,
       computedAt: _now(),
     );

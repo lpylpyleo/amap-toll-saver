@@ -50,9 +50,9 @@ List<RoutePath> dedupe(Iterable<RoutePath> routes) {
   return result;
 }
 
-/// 评估 [routes] 里除基准和免费路线以外的每条路线，按综合成本升序返回。
+/// 评估 [routes] 里除基准和非高速路线以外的每条路线，按综合成本升序返回。
 ///
-/// [routes] 应已去重。和 [baseline] 指纹相同的路线、过路费为 0 的路线不在结果里。
+/// [routes] 应已去重。和 [baseline] 指纹相同的路线、[RoutePath.isNonHighway] 为真的路线不在结果里。
 List<Evaluation> evaluate({
   required RoutePath baseline,
   required Iterable<RoutePath> routes,
@@ -62,7 +62,7 @@ List<Evaluation> evaluate({
   final evals = <Evaluation>[];
 
   for (final path in routes) {
-    if (path.isTollFree || path.fingerprint == baselineFp) {
+    if (path.isNonHighway || path.fingerprint == baselineFp) {
       continue;
     }
     final savedYuan = baseline.tolls - path.tolls;

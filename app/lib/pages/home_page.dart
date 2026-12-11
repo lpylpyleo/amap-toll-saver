@@ -395,14 +395,14 @@ final class _ReportView extends StatelessWidget {
               launcher: launcher,
               onFeedback: onFeedback,
             ),
-        if (report.tollFreeReference != null) ...[
+        if (report.nonHighwayReference != null) ...[
           Card(
             color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
             child: Padding(
               padding: const EdgeInsets.all(14),
               child: Text(
-                '不走高速参考：${(report.tollFreeReference!.distanceM / 1000).toStringAsFixed(1)} km | '
-                '${report.tollFreeReference!.durationMin.round()} 分钟 | 过路费 ¥0',
+                '不走高速参考：${(report.nonHighwayReference!.distanceM / 1000).toStringAsFixed(1)} km | '
+                '${report.nonHighwayReference!.durationMin.round()} 分钟 | 过路费 ¥${report.nonHighwayReference!.tolls.round()}',
                 style: theme.textTheme.bodySmall,
               ),
             ),

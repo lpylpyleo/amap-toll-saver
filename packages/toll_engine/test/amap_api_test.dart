@@ -96,7 +96,7 @@ void main() {
     expect(paths[1].tollsConsistent, isTrue);
   });
 
-  test('serviceAreasAround requests types=180300 and skips entries without location', () async {
+  test('serviceAreasAround requests types=180300|180301|180302, radius=50000, offset=25', () async {
     Uri? sentUri;
     final api = AmapApi(AmapClient(
       key: 'k',
@@ -107,7 +107,9 @@ void main() {
     ));
 
     final areas = await api.serviceAreasAround(const LngLat(119.8, 30.9));
-    expect(sentUri?.queryParameters['types'], '180300');
+    expect(sentUri?.queryParameters['types'], '180300|180301|180302');
+    expect(sentUri?.queryParameters['radius'], '50000');
+    expect(sentUri?.queryParameters['offset'], '25');
     expect(areas, hasLength(2));
     expect(areas[0].id, 'SA_RIGHT_1');
     expect(areas[1].address, '');

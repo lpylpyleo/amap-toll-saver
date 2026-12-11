@@ -125,11 +125,11 @@ void _printReport(TripReport report, double hourlyRate) {
     }
   }
 
-  final tollFree = report.tollFreeReference;
-  if (tollFree != null) {
+  final nonHighway = report.nonHighwayReference;
+  if (nonHighway != null) {
     stdout.writeln('');
     stdout.writeln(
-        '不走高速参考: ${_fmtKm(tollFree.distanceM)} | ${tollFree.durationMin.round()} 分钟 | 过路费 ¥0');
+        '不走高速参考: ${_fmtKm(nonHighway.distanceM)} | ${nonHighway.durationMin.round()} 分钟 | 过路费 ¥${nonHighway.tolls.round()}');
   }
 
   stdout.writeln('');
