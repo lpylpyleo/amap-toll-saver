@@ -1,0 +1,19 @@
+name: toll_engine
+description: 高德自驾过路费比价引擎，纯 Dart，不依赖 Flutter。
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.6.0
+
+resolution: workspace
+
+executables:
+  toll_saver:
+
+dependencies:
+  http: ^1.2.0
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.0

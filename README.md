@@ -1,18 +1,54 @@
 # 高德自驾过路费比价工具（Amap Toll Saver）
 
-利用高德开放平台免费的「Web 服务」路径规划接口，挖掘被导航 App 去重算法隐藏的高性价比路线，并通过「走廊中段高速服务区」作为途经点，将省钱路线精准钉回高德地图 App。
+利用高德开放平台免费的「Web 服务」路径规划接口，挖掘被导航 App 去重算法隐藏的高性价比路线，并通过省钱路线分歧段上的高速服务区作途经点，把省钱路线钉回高德地图 App。
 
-## 核心原理（一句话版）
+## 核心原理
 
-导航 App 为了界面简洁，通常只展示 2~3 条**「长得最不像」**的路线。如果某条省钱路线与首推路线大方向重合（例如仅在局部换了平行低费高速或绕开高价桥隧），即使便宜上百元、里程几乎一致，也会因为「太像」而被 App 屏蔽。
+导航 App 为了界面简洁，通常只展示 2~3 条「长得最不像」的路线。如果某条省钱路线与首推路线大方向重合，例如仅在局部换了平行低费高速或绕开高价桥隧，即使便宜上百元、里程几乎一致，也会因为「太像」而被 App 屏蔽。
 
-本方案通过以下三步解决该问题：
+本工具分三步解决：
 
-1. **多策略全量捞取**：使用高德「Web 服务」Key，换多档 `strategy` 调接口，并遍历全部 `route.paths`（便宜方案常藏在 `paths[1]`）。
-2. **走廊归组与时薪比价**：按途经城市分簇，对跨走廊方案计算 `省下金额 ÷ 多花分钟 × 60`，只有折合时薪高于个人底线才值得选。
-3. **服务区途经点钉死路线**：在目标走廊中段挑选**同向高速服务区**设为途经点（零绕行、在高速主线上），并用 `waypoints` 回环验证总里程与总过路费一致后再交给高德 App 导航。
+1. 多策略全量捞取。换多档 `strategy` 调接口，并遍历全部 `route.paths`。便宜方案常藏在 `paths[1]`。
+2. 按综合成本排序。综合成本是 `过路费 + 分钟数 × 时薪 ÷ 60`，只有比首推路线低才值得走。
+3. 服务区途经点钉死路线。在省钱路线和首推路线分开的那一段挑同向高速服务区作途经点，并用 `waypoints` 回环验证总里程与总过路费一致后，再交给高德 App 导航。
 
-## 文档索引
+## 目录
 
-- [SKILL.md](SKILL.md)：完整的自驾比价 Skill 规范（涵盖 Key 申请、五步算法、四个静默坑、服务区落地验收与可直接复制给 AI Agent 的指令模板）。
-- [ANDROID_DEV_PLAN.md](ANDROID_DEV_PLAN.md)：将该 Skill 封装为个人自用 Android App 的完整架构与迭代开发计划。
+| 路径 | 内容 |
+| --- | --- |
+| [`SKILL.md`](SKILL.md) | 给 AI Agent 用的比价 Skill 规范 |
+| [`docs/DEV_PLAN.md`](docs/DEV_PLAN.md) | 开发计划、流水线步骤、已知风险 |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 分层、核心类型、设计取舍 |
+| [`packages/toll_engine/`](packages/toll_engine/) | 纯 Dart 比价引擎和命令行工具 |
+| [`app/`](app/) | Flutter 应用（Android） |
+
+## 开发
+
+仓库是一个 Dart pub workspace，在根目录解析一次依赖即可。
+
+```bash
+flutter pub get
+```
+
+运行引擎测试：
+
+```bash
+cd packages/toll_engine
+dart test
+```
+
+用命令行跑一次真实比价。Key 必须是「Web 服务」类型。
+
+```bash
+cd packages/toll_engine
+AMAP_KEY=你的KEY dart run toll_engine:toll_saver --from 杭州东站 --to 合肥南站 --rate 60
+```
+
+加 `--record recordings/` 会把每个原始响应存成 JSON 文件，可以拿来当测试样本。`recordings/` 已在 `.gitignore` 里。
+
+构建 Android 安装包：
+
+```bash
+cd app
+flutter build apk --debug
+```
