@@ -1,20 +1,26 @@
 import 'package:flutter/material.dart';
 
+import 'pages/home_page.dart';
+import 'settings.dart';
+
 void main() {
-  runApp(const MainApp());
+  runApp(TollSaverApp(store: SettingsStore()));
 }
 
-class MainApp extends StatelessWidget {
-  const MainApp({super.key});
+final class TollSaverApp extends StatelessWidget {
+  const TollSaverApp({super.key, required this.store});
+
+  final SettingsStore store;
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
-      home: Scaffold(
-        body: Center(
-          child: Text('Hello World!'),
-        ),
+    return MaterialApp(
+      title: '高德自驾比价',
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0F766E)),
       ),
+      home: HomePage(store: store),
     );
   }
 }
