@@ -1,0 +1,26 @@
+{
+  "status": "1",
+  "info": "OK",
+  "infocode": "10000",
+  "count": "3",
+  "pois": [
+    {
+      "id": "SA_RIGHT_1",
+      "name": "太湖服务区(合肥方向)",
+      "location": "119.800000,30.900000",
+      "address": "G50沪渝高速"
+    },
+    {
+      "id": "SA_LEFT_1",
+      "name": "太湖服务区(杭州方向)",
+      "location": "119.802000,30.905000",
+      "address": []
+    },
+    {
+      "id": "SA_NO_LOC",
+      "name": "无效服务区",
+      "location": [],
+      "address": []
+    }
+  ]
+}

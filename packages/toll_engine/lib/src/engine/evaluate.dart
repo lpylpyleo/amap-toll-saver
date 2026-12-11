@@ -39,7 +39,16 @@ final class Evaluation {
 }
 
 /// 按 [RoutePath.fingerprint] 去重，保留最先出现的。
-List<RoutePath> dedupe(Iterable<RoutePath> routes) => throw UnimplementedError();
+List<RoutePath> dedupe(Iterable<RoutePath> routes) {
+  final seen = <String>{};
+  final result = <RoutePath>[];
+  for (final route in routes) {
+    if (seen.add(route.fingerprint)) {
+      result.add(route);
+    }
+  }
+  return result;
+}
 
 /// 评估 [routes] 里除基准和免费路线以外的每条路线，按综合成本升序返回。
 ///
@@ -48,5 +57,45 @@ List<Evaluation> evaluate({
   required RoutePath baseline,
   required Iterable<RoutePath> routes,
   required double hourlyRate,
-}) =>
-    throw UnimplementedError();
+}) {
+  final baselineFp = baseline.fingerprint;
+  final evals = <Evaluation>[];
+
+  for (final path in routes) {
+    if (path.isTollFree || path.fingerprint == baselineFp) {
+      continue;
+    }
+    final savedYuan = baseline.tolls - path.tolls;
+    final extraMinutes = path.durationMin - baseline.durationMin;
+    final generalizedCost = path.tolls + path.durationMin * hourlyRate / 60;
+
+    final Verdict verdict;
+    if (savedYuan > 0 && extraMinutes <= 0) {
+      verdict = Verdict.fasterAndCheaper;
+    } else if (savedYuan > 0 &&
+        extraMinutes > 0 &&
+        (savedYuan / extraMinutes * 60) >= hourlyRate) {
+      verdict = Verdict.worthIt;
+    } else {
+      verdict = Verdict.notWorth;
+    }
+
+    evals.add(Evaluation(
+      path: path,
+      savedYuan: savedYuan,
+      extraMinutes: extraMinutes,
+      generalizedCost: generalizedCost,
+      verdict: verdict,
+    ));
+  }
+
+  evals.sort((a, b) {
+    final byCost = a.generalizedCost.compareTo(b.generalizedCost);
+    if (byCost != 0) return byCost;
+    final bySaved = b.savedYuan.compareTo(a.savedYuan);
+    if (bySaved != 0) return bySaved;
+    return a.extraMinutes.compareTo(b.extraMinutes);
+  });
+
+  return evals;
+}

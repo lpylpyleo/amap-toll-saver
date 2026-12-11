@@ -28,8 +28,39 @@ List<Segment> divergentSegments(
   Polyline baseline, {
   double offRouteM = 300,
   double minLengthM = 2000,
-}) =>
-    throw UnimplementedError();
+}) {
+  final pts = candidate.points;
+  if (pts.length < 2 || baseline.points.isEmpty) {
+    return const [];
+  }
+
+  final cum = candidate.cumulativeM;
+  final segments = <Segment>[];
+  int? runStartIdx;
+
+  void flush(int endIdx) {
+    final startIdx = runStartIdx;
+    if (startIdx == null) return;
+    final startM = cum[startIdx];
+    final endM = cum[endIdx];
+    if (endM - startM >= minLengthM) {
+      segments.add(Segment(startM, endM));
+    }
+    runStartIdx = null;
+  }
+
+  for (var i = 0; i < pts.length; i++) {
+    final offRoute = baseline.nearest(pts[i]).distanceM > offRouteM;
+    if (offRoute) {
+      runStartIdx ??= i;
+    } else if (runStartIdx != null) {
+      flush(i - 1);
+    }
+  }
+  flush(pts.length - 1);
+
+  return segments;
+}
 
 /// 在分歧段上取服务区搜索的采样点。
 ///
@@ -39,5 +70,16 @@ List<LngLat> samplePoints(
   Segment segment, {
   double spacingM = 40000,
   int maxSamples = 3,
-}) =>
-    throw UnimplementedError();
+}) {
+  if (segment.lengthM <= 0 || maxSamples <= 0 || line.points.isEmpty) {
+    return const [];
+  }
+  final count = segment.lengthM <= spacingM
+      ? 1
+      : (segment.lengthM / spacingM).ceil().clamp(1, maxSamples);
+
+  return [
+    for (var k = 1; k <= count; k++)
+      line.pointAt(segment.startM + segment.lengthM * k / (count + 1)),
+  ];
+}

@@ -39,8 +39,36 @@ List<ServiceArea> rankServiceAreas(
   required Polyline baseline,
   double maxOffsetM = 800,
   double minBaselineDistanceM = 1500,
-}) =>
-    throw UnimplementedError();
+}) {
+  if (candidate.points.isEmpty || baseline.points.isEmpty) {
+    return const [];
+  }
+
+  final seenIds = <String>{};
+  final scored = <({ServiceArea area, bool onRight, double dist})>[];
+
+  for (final area in areas) {
+    if (!seenIds.add(area.id)) continue;
+    final candDist = candidate.nearest(area.location).distanceM;
+    if (candDist > maxOffsetM) continue;
+    final baseDist = baseline.nearest(area.location).distanceM;
+    if (baseDist <= minBaselineDistanceM) continue;
+    scored.add((
+      area: area,
+      onRight: candidate.isOnRight(area.location),
+      dist: candDist,
+    ));
+  }
+
+  scored.sort((a, b) {
+    if (a.onRight != b.onRight) {
+      return a.onRight ? -1 : 1;
+    }
+    return a.dist.compareTo(b.dist);
+  });
+
+  return [for (final item in scored) item.area];
+}
 
 /// 验证路线和目标路线的里程差不超过 [distanceTolM]，过路费差不超过 [tollTolYuan]。
 bool reproduces(
@@ -48,5 +76,7 @@ bool reproduces(
   RoutePath target, {
   int distanceTolM = 5000,
   double tollTolYuan = 10,
-}) =>
-    throw UnimplementedError();
+}) {
+  return (verify.distanceM - target.distanceM).abs() <= distanceTolM &&
+      (verify.tolls - target.tolls).abs() <= tollTolYuan;
+}

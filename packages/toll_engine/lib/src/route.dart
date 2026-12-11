@@ -56,18 +56,55 @@ final class RoutePath {
   final List<RouteStep> steps;
 
   /// 拼接全部 step 的折线，去掉相邻重复点。
-  late final Polyline polyline = throw UnimplementedError();
+  late final Polyline polyline = _buildPolyline();
+
+  Polyline _buildPolyline() {
+    final pts = <LngLat>[];
+    for (final step in steps) {
+      for (final p in step.points) {
+        if (pts.isEmpty || pts.last != p) {
+          pts.add(p);
+        }
+      }
+    }
+    return Polyline(pts);
+  }
 
   double get durationMin => durationS / 60;
 
   bool get isTollFree => tolls == 0;
 
   /// 逐段过路费之和与总过路费相差小于 2 元。
-  bool get tollsConsistent => throw UnimplementedError();
+  bool get tollsConsistent {
+    final sum = steps.fold<double>(0.0, (acc, s) => acc + s.tolls);
+    return (sum - tolls).abs() < 2.0;
+  }
 
   /// 去掉相邻重复后的途经城市链，用于展示走廊。
-  List<String> get cityChain => throw UnimplementedError();
+  List<String> get cityChain {
+    final chain = <String>[];
+    for (final step in steps) {
+      for (final city in step.cities) {
+        final trimmed = city.trim();
+        if (trimmed.isEmpty) continue;
+        if (chain.isEmpty || chain.last != trimmed) {
+          chain.add(trimmed);
+        }
+      }
+    }
+    return chain;
+  }
 
   /// 去重指纹：道路名序列（去掉相邻重复和空名）、里程公里数取整、过路费元数取整。
-  String get fingerprint => throw UnimplementedError();
+  String get fingerprint {
+    final roads = <String>[];
+    for (final step in steps) {
+      final name = step.roadName.trim();
+      if (name.isEmpty) continue;
+      if (roads.isEmpty || roads.last != name) {
+        roads.add(name);
+      }
+    }
+    return '${roads.join('>')}|${(distanceM / 1000).round()}|${tolls.round()}';
+  }
 }
