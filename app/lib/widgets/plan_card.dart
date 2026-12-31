@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:toll_engine/toll_engine.dart';
 
@@ -119,7 +119,9 @@ final class PlanCard extends StatelessWidget {
             Row(
               children: [
                 Text(
-                  '方案 $index · 省 ¥${eval.savedYuan.round()}',
+                  eval.extraEnergyYuan.abs() >= 0.5
+                      ? '方案 $index · 净省 ¥${eval.savedYuan.round()}'
+                      : '方案 $index · 省 ¥${eval.savedYuan.round()}',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -143,9 +145,27 @@ final class PlanCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              '$timeDelta · 策略「${path.strategy.label}」 · 预计 ${path.durationMin.round()} 分钟',
+              '$timeDelta · 策略「${path.sourceLabel}」 · 预计 ${path.durationMin.round()} 分钟',
               style: theme.textTheme.bodyMedium,
             ),
+            if (eval.extraEnergyYuan.abs() >= 0.5) ...[
+              const SizedBox(height: 4),
+              Text(
+                '过路费${eval.savedTollYuan >= 0 ? '省' : '多'} ¥${eval.savedTollYuan.abs().round()} · '
+                '能耗${eval.extraEnergyYuan >= 0 ? '多' : '省'} ¥${eval.extraEnergyYuan.abs().round()}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            if (path.restricted) ...[
+              const SizedBox(height: 8),
+              Chip(
+                avatar: const Icon(Icons.block, size: 18),
+                label: const Text('该路线包含无法规避的限行路段'),
+                backgroundColor: Colors.red.withValues(alpha: 0.14),
+              ),
+            ],
             if (!path.tollsConsistent) ...[
               const SizedBox(height: 8),
               Chip(

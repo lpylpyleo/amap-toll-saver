@@ -11,6 +11,7 @@ resolution: workspace
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.0.0
   toll_engine:
     path: ../packages/toll_engine
   shared_preferences: ^2.5.0
