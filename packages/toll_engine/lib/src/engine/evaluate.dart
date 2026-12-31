@@ -16,24 +16,32 @@ final class Evaluation {
   const Evaluation({
     required this.path,
     required this.savedYuan,
+    double? savedTollYuan,
+    this.extraEnergyYuan = 0,
     required this.extraMinutes,
     required this.generalizedCost,
     required this.verdict,
-  });
+  }) : savedTollYuan = savedTollYuan ?? savedYuan;
 
   final RoutePath path;
 
-  /// 基准过路费减本路线过路费，负数表示更贵。
+  /// 净省金额：`savedTollYuan - extraEnergyYuan`。未计油电成本时与 [savedTollYuan] 相同。
   final double savedYuan;
+
+  /// 基准过路费减本路线过路费，负数表示过路费更贵。
+  final double savedTollYuan;
+
+  /// 相对基准多跑里程对应的油/电费（元），负数表示更短更省油电。
+  final double extraEnergyYuan;
 
   /// 本路线耗时减基准耗时，负数表示更快。
   final double extraMinutes;
 
-  /// `过路费 + 分钟数 × 时薪 ÷ 60`，排序只看这一个数。
+  /// `过路费 + 公里数 × 每公里能耗成本 + 分钟数 × 时薪 ÷ 60`，排序只看这一个数。
   final double generalizedCost;
   final Verdict verdict;
 
-  /// 折合时薪 `省下金额 ÷ 多花分钟 × 60`。不更慢时为 null。
+  /// 折合时薪 `净省金额 ÷ 多花分钟 × 60`。不更慢时为 null。
   double? get yuanPerHour =>
       extraMinutes > 0 ? savedYuan / extraMinutes * 60 : null;
 }
@@ -53,21 +61,32 @@ List<RoutePath> dedupe(Iterable<RoutePath> routes) {
 /// 评估 [routes] 里除基准和非高速路线以外的每条路线，按综合成本升序返回。
 ///
 /// [routes] 应已去重。和 [baseline] 指纹相同的路线、[RoutePath.isNonHighway] 为真的路线不在结果里。
+/// 若基准路线没有无法规避的限行（`!baseline.restricted`），也会排除 `path.restricted` 路线。
 List<Evaluation> evaluate({
   required RoutePath baseline,
   required Iterable<RoutePath> routes,
   required double hourlyRate,
+  double energyCostPerKm = 0,
 }) {
   final baselineFp = baseline.fingerprint;
+  final energyRate = energyCostPerKm < 0 ? 0.0 : energyCostPerKm;
   final evals = <Evaluation>[];
 
   for (final path in routes) {
     if (path.isNonHighway || path.fingerprint == baselineFp) {
       continue;
     }
-    final savedYuan = baseline.tolls - path.tolls;
+    if (!baseline.restricted && path.restricted) {
+      continue;
+    }
+    final savedTollYuan = baseline.tolls - path.tolls;
+    final extraEnergyYuan =
+        (path.distanceM - baseline.distanceM) / 1000.0 * energyRate;
+    final savedYuan = savedTollYuan - extraEnergyYuan;
     final extraMinutes = path.durationMin - baseline.durationMin;
-    final generalizedCost = path.tolls + path.durationMin * hourlyRate / 60;
+    final generalizedCost = path.tolls +
+        (path.distanceM / 1000.0) * energyRate +
+        path.durationMin * hourlyRate / 60;
 
     final Verdict verdict;
     if (savedYuan > 0 && extraMinutes <= 0) {
@@ -83,6 +102,8 @@ List<Evaluation> evaluate({
     evals.add(Evaluation(
       path: path,
       savedYuan: savedYuan,
+      savedTollYuan: savedTollYuan,
+      extraEnergyYuan: extraEnergyYuan,
       extraMinutes: extraMinutes,
       generalizedCost: generalizedCost,
       verdict: verdict,

@@ -1,0 +1,48 @@
+{
+  "status": "1",
+  "count": "4",
+  "info": "OK",
+  "infocode": "10000",
+  "tips": [
+    {
+      "id": [],
+      "name": "宁波站",
+      "district": [],
+      "adcode": [],
+      "location": [],
+      "address": [],
+      "typecode": [],
+      "city": []
+    },
+    {
+      "id": "B023E0YC7M",
+      "name": "宁波站",
+      "district": "浙江省宁波市海曙区",
+      "adcode": "330203",
+      "location": "121.536631,29.861949",
+      "address": "南站东路19号",
+      "typecode": "150200",
+      "city": []
+    },
+    {
+      "id": "B023E0YC7M",
+      "name": "宁波站(重复)",
+      "district": "浙江省宁波市海曙区",
+      "adcode": "330203",
+      "location": "121.536631,29.861949",
+      "address": "南站东路19号",
+      "typecode": "150200",
+      "city": []
+    },
+    {
+      "id": "B023B13L9M",
+      "name": "杭州西湖风景名胜区",
+      "district": "浙江省杭州市西湖区",
+      "adcode": "330106",
+      "location": "120.148732,30.241701",
+      "address": [],
+      "typecode": "110200",
+      "city": []
+    }
+  ]
+}

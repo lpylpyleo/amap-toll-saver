@@ -69,7 +69,7 @@ List<LngLat> samplePoints(
   Polyline line,
   Segment segment, {
   double spacingM = 40000,
-  int maxSamples = 3,
+  int maxSamples = 4,
 }) {
   if (segment.lengthM <= 0 || maxSamples <= 0 || line.points.isEmpty) {
     return const [];

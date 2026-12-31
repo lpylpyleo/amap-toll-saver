@@ -16,6 +16,16 @@ void main() {
       expect(() => LngLat.parse('120.21'), throwsFormatException);
       expect(() => LngLat.parse('abc,30.2'), throwsFormatException);
     });
+
+    test('tryParse returns null on empty or malformed coordinates', () {
+      expect(LngLat.tryParse(''), isNull);
+      expect(LngLat.tryParse('120.21'), isNull);
+      expect(LngLat.tryParse('NaN,30.2'), isNull);
+      expect(
+        LngLat.tryParse('121.536631,29.861949'),
+        const LngLat(121.536631, 29.861949),
+      );
+    });
   });
 
   group('distanceM', () {

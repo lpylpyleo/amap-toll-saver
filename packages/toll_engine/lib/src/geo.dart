@@ -6,11 +6,23 @@ final class LngLat {
 
   /// 解析高德接口返回的 `lng,lat` 字符串。
   factory LngLat.parse(String text) {
-    final parts = text.split(',');
-    if (parts.length != 2) {
+    final parsed = tryParse(text);
+    if (parsed == null) {
       throw FormatException('坐标格式应为 lng,lat', text);
     }
-    return LngLat(double.parse(parts[0].trim()), double.parse(parts[1].trim()));
+    return parsed;
+  }
+
+  /// 解析失败时返回 null，适合过滤高德接口中可能为空数组或格式异常的坐标字段。
+  static LngLat? tryParse(String text) {
+    final parts = text.split(',');
+    if (parts.length != 2) return null;
+    final lng = double.tryParse(parts[0].trim());
+    final lat = double.tryParse(parts[1].trim());
+    if (lng == null || lat == null || !lng.isFinite || !lat.isFinite) {
+      return null;
+    }
+    return LngLat(lng, lat);
   }
 
   final double lng;

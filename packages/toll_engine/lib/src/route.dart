@@ -1,15 +1,32 @@
 import 'geo.dart';
 
-/// 流水线枚举的四档驾车策略。
+/// 流水线枚举的四档 v5 多备选驾车策略。
+///
+/// 实测跨 10 条国内典型长途线路：`37`（大路优先）与 `32` 完全重合、`38`（速度最快）与 `34` 完全重合、
+/// `33/39/41/44/45` 亦未产出新高速走廊；因此精简为 `32 / 34 / 36 / 35`，把省下的 2 次请求额度
+/// 交给 `avoidpolygons` 主动封锁探测平行高速。
 enum DrivingStrategy {
   recommended(32, '高德推荐'),
-  costFirst(1, '费用优先'),
-  noHighway(35, '不走高速'),
-  lessToll(36, '少收费');
+  highwayFirst(34, '高速优先'),
+  lessToll(36, '少收费'),
+  noHighway(35, '不走高速');
 
   const DrivingStrategy(this.code, this.label);
 
   /// `/v5/direction/driving` 的 `strategy` 参数值。
+  final int code;
+  final String label;
+}
+
+/// `/v5/direction/driving` 的车辆类型 `cartype` 参数。
+enum CarType {
+  fuel(0, '燃油车'),
+  electric(1, '纯电车'),
+  plugInHybrid(2, '插电混动');
+
+  const CarType(this.code, this.label);
+
+  /// 高德 `cartype` 枚举值：0 普通燃油、1 纯电动、2 插电式混动。
   final int code;
   final String label;
 }
@@ -43,6 +60,8 @@ final class RoutePath {
     required this.tolls,
     required this.tollDistanceM,
     required this.steps,
+    this.restricted = false,
+    this.fromAvoidProbe = false,
   });
 
   /// 返回这条路线的策略。多档策略返回同一路线时，去重保留最先出现的。
@@ -54,6 +73,15 @@ final class RoutePath {
   final double tolls;
   final int tollDistanceM;
   final List<RouteStep> steps;
+
+  /// 高德 `restriction == 1`，表示该路线存在无法规避的限行路段。
+  final bool restricted;
+
+  /// 是否由 `avoidpolygons` 避让探测主动发现。
+  final bool fromAvoidProbe;
+
+  /// 供界面和命令行展示的路线来源名称。
+  String get sourceLabel => fromAvoidProbe ? '避让探测' : strategy.label;
 
   /// 拼接全部 step 的折线，去掉相邻重复点。
   late final Polyline polyline = _buildPolyline();
