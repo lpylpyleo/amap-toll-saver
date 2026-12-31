@@ -60,6 +60,7 @@ final class TripReport {
     required this.origin,
     required this.destination,
     required this.baseline,
+    this.recommendedFirst,
     required this.plans,
     required this.nonHighwayReference,
     required this.requestCount,
@@ -69,11 +70,14 @@ final class TripReport {
   final Place origin;
   final Place destination;
 
-  /// `strategy=32` 的 `paths[0]`，等于高德 App 默认首推。
+  /// `strategy=32`（高德推荐）的高速备选中按综合成本选出的默认最优基准。
   final RoutePath baseline;
 
+  /// `strategy=32` 原始返回的 `paths[0]`（当与 [baseline] 不同时可用于界面说明）。
+  final RoutePath? recommendedFirst;
+
   /// 判定为 [Verdict.fasterAndCheaper] 或 [Verdict.worthIt] 的方案，按综合成本升序，最多
-  /// [PlannerConfig.maxPlans] 个。空列表表示首推路线已经最划算。
+  /// [PlannerConfig.maxPlans] 个。空列表表示高德默认最优已经最划算。
   final List<PlanResult> plans;
 
   /// 最快的非高速路线，只作「不走高速要多花多久」的参考。
@@ -198,7 +202,12 @@ final class TripPlanner {
       throw const AmapFailure('', '未找到驾车路线');
     }
 
-    final baseline = recommendedPaths.first;
+    final recommendedFirst = recommendedPaths.first;
+    final baseline = selectBaseline(
+      recommendedPaths,
+      hourlyRate: config.hourlyRate,
+      energyCostPerKm: config.energyCostPerKm,
+    );
 
     if (config.enableAvoidProbe && baseline.distanceM >= minProbeDistanceM) {
       await _probeParallelCorridors(
@@ -258,6 +267,9 @@ final class TripPlanner {
       origin: origin,
       destination: destination,
       baseline: baseline,
+      recommendedFirst: recommendedFirst.fingerprint == baseline.fingerprint
+          ? null
+          : recommendedFirst,
       plans: plans,
       nonHighwayReference: nonHighwayReference,
       requestCount: api.client.requestCount - startCount,

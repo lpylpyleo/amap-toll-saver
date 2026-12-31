@@ -90,9 +90,14 @@ void _printReport(TripReport report, PlannerConfig config) {
   stdout.writeln(metaParts.join(' | '));
   stdout.writeln('');
   stdout.writeln(
-      '首推基准 (${base.sourceLabel}): ${_fmtKm(base.distanceM)} | ¥${base.tolls.round()} | ${base.durationMin.round()} 分钟');
+      '默认最优基准 (${base.sourceLabel}): ${_fmtKm(base.distanceM)} | ¥${base.tolls.round()} | ${base.durationMin.round()} 分钟');
+  final rawFirst = report.recommendedFirst;
+  if (rawFirst != null) {
+    stdout.writeln(
+        '  注: 高德接口首条返回 ${_fmtKm(rawFirst.distanceM)} | ¥${rawFirst.tolls.round()} | ${rawFirst.durationMin.round()} 分钟，已取默认高速综合最优为基准');
+  }
   if (base.restricted) {
-    stdout.writeln('  提醒: 首推路线包含无法规避的限行路段');
+    stdout.writeln('  提醒: 基准路线包含无法规避的限行路段');
   }
   if (base.cityChain.isNotEmpty) {
     stdout.writeln('  走廊: ${base.cityChain.join(' -> ')}');
@@ -100,7 +105,7 @@ void _printReport(TripReport report, PlannerConfig config) {
 
   if (report.plans.isEmpty) {
     stdout.writeln('');
-    stdout.writeln('结论: 高德首推路线已经最划算，没有更省钱且值得绕行的方案。');
+    stdout.writeln('结论: 高德默认最优路线已经最划算，没有更省钱且值得绕行的隐藏方案。');
   } else {
     for (var i = 0; i < report.plans.length; i++) {
       final result = report.plans[i];

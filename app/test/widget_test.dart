@@ -239,6 +239,8 @@ void main() {
                     cities: ['杭州', '湖州'],
                     points: baselinePts,
                   ),
+                ],
+              '34' => [
                   _pathJson(
                     distanceM: 606900,
                     durationS: 24030,
@@ -247,8 +249,6 @@ void main() {
                     cities: ['杭州', '宣城'],
                     points: plan1Pts,
                   ),
-                ],
-              '34' => [
                   _pathJson(
                     distanceM: 608000,
                     durationS: 24200,
@@ -341,7 +341,7 @@ void main() {
     await tester.tap(find.text('开始比价'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('高德首推基准：总里程 606.6 km | 总过路费 ¥342'), findsOneWidget);
+    expect(find.textContaining('高德默认最优基准：总里程 606.6 km | 总过路费 ¥342'), findsOneWidget);
     expect(find.textContaining('途经服务区：太湖服务区(往西)'), findsOneWidget);
     expect(find.text('验收双数：总里程 606.9 km | 总过路费 ¥239'), findsOneWidget);
 
@@ -437,6 +437,16 @@ void main() {
                   cities: ['杭州', '湖州'],
                   points: baselinePts,
                 ),
+              ],
+            },
+          });
+        }
+        if (qp['strategy'] == '34' && !qp.containsKey('avoidpolygons')) {
+          return _jsonOk({
+            'status': '1',
+            'infocode': '10000',
+            'route': {
+              'paths': [
                 _pathJson(
                   distanceM: 630000, // +30 km -> +18 yuan energy, toll saves 100 -> net 82
                   durationS: 23400,
@@ -699,7 +709,7 @@ void main() {
     expect(seenPaths.where((p) => p == '/v3/geocode/geo'), isEmpty);
     expect(capturedOriginParam, '120.212346,30.290780');
     expect(capturedDestId, 'B023E0YC7M');
-    expect(find.textContaining('高德首推基准：总里程 155.0 km | 总过路费 ¥68'), findsOneWidget);
+    expect(find.textContaining('高德默认最优基准：总里程 155.0 km | 总过路费 ¥68'), findsOneWidget);
   });
 
   testWidgets('swap preserves location tag and manual locate errors offer settings actions', (tester) async {

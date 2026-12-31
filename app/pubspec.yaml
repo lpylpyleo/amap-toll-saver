@@ -1,7 +1,7 @@
 name: amap_toll_saver
 description: 高德自驾过路费比价 App，比价引擎在 packages/toll_engine。
 publish_to: 'none'
-version: 0.2.0+2
+version: 0.3.0+1
 
 environment:
   sdk: ^3.6.0

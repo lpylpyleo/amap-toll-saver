@@ -1168,15 +1168,24 @@ final class _ReportView extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '高德首推基准：总里程 $baseKm km | 总过路费 ¥${base.tolls.round()} | ${base.durationMin.round()} 分钟',
+                  '高德默认最优基准：总里程 $baseKm km | 总过路费 ¥${base.tolls.round()} | ${base.durationMin.round()} 分钟',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+                if (report.recommendedFirst != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    '注：高德接口首条返回 ${(report.recommendedFirst!.distanceM / 1000).toStringAsFixed(1)} km / ¥${report.recommendedFirst!.tolls.round()}，已自动取默认高速中综合最优为基准。',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
                 if (base.restricted) ...[
                   const SizedBox(height: 4),
                   Text(
-                    '提醒：高德首推基准包含无法规避的限行路段，以下方案按同样限行前提比价。',
+                    '提醒：高德默认最优基准包含无法规避的限行路段，以下方案按同样限行前提比价。',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.error,
                     ),
@@ -1207,7 +1216,7 @@ final class _ReportView extends StatelessWidget {
           const Card(
             child: Padding(
               padding: EdgeInsets.all(16),
-              child: Text('高德首推路线已经最划算，没有更省钱且值得绕行的方案。'),
+              child: Text('高德默认最优路线已经最划算，没有更省钱且值得绕行的隐藏方案。'),
             ),
           )
         else

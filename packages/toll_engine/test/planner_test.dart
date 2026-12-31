@@ -139,6 +139,8 @@ void main() {
                   cities: ['杭州', '湖州'],
                   points: baselinePts,
                 ),
+              ]),
+            '34' => _drivingResponse([
                 _pathJson(
                   distanceM: 606900,
                   durationS: 24030,
@@ -284,6 +286,10 @@ void main() {
               cities: ['杭州', '湖州'],
               points: baselinePts,
             ),
+          ]));
+        }
+        if (qp['strategy'] == '34') {
+          return _jsonOk(_drivingResponse([
             _pathJson(
               distanceM: 606900,
               durationS: 24030,
@@ -380,6 +386,10 @@ void main() {
               cities: ['杭州', '湖州'],
               points: baselinePts,
             ),
+          ]));
+        }
+        if (qp['strategy'] == '34' && !qp.containsKey('avoidpolygons')) {
+          return _jsonOk(_drivingResponse([
             _pathJson(
               distanceM: 606900,
               durationS: 24030,
@@ -427,7 +437,8 @@ void main() {
   test('returns NoServiceArea when divergence yields no valid service area', () async {
     final mock = MockClient((req) async {
       if (req.url.path == '/v5/direction/driving') {
-        if (req.url.queryParameters['strategy'] == '32') {
+        final qp = req.url.queryParameters;
+        if (qp['strategy'] == '32') {
           return http.Response(
             jsonEncode(_drivingResponse([
               _pathJson(
@@ -438,6 +449,13 @@ void main() {
                 cities: ['A'],
                 points: baselinePts,
               ),
+            ])),
+            200,
+          );
+        }
+        if (qp['strategy'] == '34' && !qp.containsKey('avoidpolygons')) {
+          return http.Response(
+            jsonEncode(_drivingResponse([
               _pathJson(
                 distanceM: 601000,
                 durationS: 20500,
@@ -492,6 +510,13 @@ void main() {
                 cities: ['A'],
                 points: baselinePts,
               ),
+            ])),
+            200,
+          );
+        }
+        if (qp['strategy'] == '34' && !qp.containsKey('avoidpolygons')) {
+          return http.Response(
+            jsonEncode(_drivingResponse([
               _pathJson(
                 distanceM: 601000,
                 durationS: 20500,
@@ -692,5 +717,47 @@ void main() {
     final pinned = plan.pinning as Pinned;
     expect(pinned.vias.single.isExpresswayAnchor, isTrue);
     expect(pinned.vias.single.name, '金城快速路(主线)');
+  });
+
+  test('TripPlanner uses best strategy=32 highway as honest baseline and records raw paths[0]', () async {
+    final mock = MockClient((req) async {
+      final qp = req.url.queryParameters;
+      if (req.url.path == '/v5/direction/driving') {
+        if (qp['strategy'] == '32') {
+          return _jsonOk(_drivingResponse([
+            _pathJson(
+              distanceM: 433000,
+              durationS: 16320,
+              tolls: 244,
+              road: 'G40',
+              cities: ['苏州市', '南通市'],
+              points: baselinePts,
+            ),
+            _pathJson(
+              distanceM: 416000,
+              durationS: 15600,
+              tolls: 193,
+              road: 'G42',
+              cities: ['苏州市', '南京市'],
+              points: cheaperPts,
+            ),
+          ]));
+        }
+        return _jsonOk(_drivingResponse([]));
+      }
+      return _jsonOk({'status': '1', 'infocode': '10000', 'pois': <Object?>[]});
+    });
+
+    final planner = TripPlanner(
+      AmapApi(AmapClient(key: 'k', httpClient: mock, sleep: (_) async {})),
+      config: const PlannerConfig(
+        enableAvoidProbe: false,
+        enableExpresswayProbe: false,
+      ),
+    );
+    final report = await planner.planBetween(origin, dest);
+    expect(report.baseline.tolls, 193);
+    expect(report.recommendedFirst?.tolls, 244);
+    expect(report.plans, isEmpty);
   });
 }

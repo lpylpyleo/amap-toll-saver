@@ -647,4 +647,42 @@ void main() {
     expect(via.name, '东内环快速路(主线)');
     expect(via.asPlace.poiId, isNull);
   });
+
+  test('selectBaseline chooses best generalized-cost unrestricted highway in strategy=32', () {
+    final priceyFirst = _makeRoute(
+      distanceM: 433000,
+      durationMin: 272,
+      tolls: 244,
+      roads: ['G40'],
+    );
+    final betterSecond = _makeRoute(
+      distanceM: 416000,
+      durationMin: 260,
+      tolls: 193,
+      roads: ['G42'],
+    );
+    final restrictedCheaper = _makeRoute(
+      distanceM: 410000,
+      durationMin: 255,
+      tolls: 150,
+      roads: ['S1'],
+      restricted: true,
+    );
+    final tollFree = _makeRoute(
+      distanceM: 396000,
+      durationMin: 439,
+      tolls: 0,
+      roads: ['G312'],
+    );
+
+    final chosen = selectBaseline(
+      [priceyFirst, betterSecond, restrictedCheaper, tollFree],
+      hourlyRate: 60,
+      energyCostPerKm: 0.35,
+    );
+    expect(chosen, betterSecond);
+
+    // Falls back to first when all strategy=32 routes are non-highway.
+    expect(selectBaseline([tollFree], hourlyRate: 60), tollFree);
+  });
 }

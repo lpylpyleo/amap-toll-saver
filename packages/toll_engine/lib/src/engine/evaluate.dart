@@ -58,6 +58,42 @@ List<RoutePath> dedupe(Iterable<RoutePath> routes) {
   return result;
 }
 
+/// 从 `strategy=32`（高德推荐）返回的备选中挑选比价基准。
+///
+/// 高德 Web API 的 `paths[0]` 常把更贵更慢的路线排在首位，与手机端「高德 AI 推荐」及默认页可选路线不符。
+/// 为避免把默认页本来就能直接点到的备选虚报成「优化成果」，这里从 `strategy=32` 的高速备选中
+/// 按综合成本（过路费 + 油电 + 时间）选最划算的一条作基准（优先无限行路线）；若全是纯非高速路线则回退首条。
+RoutePath selectBaseline(
+  List<RoutePath> recommendedPaths, {
+  required double hourlyRate,
+  double energyCostPerKm = 0,
+}) {
+  if (recommendedPaths.isEmpty) {
+    throw ArgumentError('recommendedPaths 不能为空');
+  }
+  final highways = recommendedPaths.where((p) => !p.isNonHighway).toList();
+  if (highways.isEmpty) {
+    return recommendedPaths.first;
+  }
+  final unrestricted = highways.where((p) => !p.restricted).toList();
+  final pool = unrestricted.isNotEmpty ? unrestricted : highways;
+  final energyRate = energyCostPerKm < 0 ? 0.0 : energyCostPerKm;
+
+  double costOf(RoutePath p) =>
+      p.tolls +
+      (p.distanceM / 1000.0) * energyRate +
+      p.durationMin * hourlyRate / 60.0;
+
+  pool.sort((a, b) {
+    final byCost = costOf(a).compareTo(costOf(b));
+    if (byCost != 0) return byCost;
+    final byDuration = a.durationS.compareTo(b.durationS);
+    if (byDuration != 0) return byDuration;
+    return a.tolls.compareTo(b.tolls);
+  });
+  return pool.first;
+}
+
 /// 评估 [routes] 里除基准和非高速路线以外的每条路线，按综合成本升序返回。
 ///
 /// [routes] 应已去重。和 [baseline] 指纹相同的路线、[RoutePath.isNonHighway] 为真的路线不在结果里。
