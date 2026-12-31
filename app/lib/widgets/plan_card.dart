@@ -53,7 +53,8 @@ final class PlanCard extends StatelessWidget {
   Future<void> _copyServiceAreas(List<ServiceArea> vias) async {
     final text = vias.map((v) => v.name).join('、');
     await Clipboard.setData(ClipboardData(text: text));
-    onFeedback('已复制服务区名称：$text');
+    final hasExpressway = vias.any((v) => v.isExpresswayAnchor);
+    onFeedback(hasExpressway ? '已复制途经点：$text' : '已复制服务区名称：$text');
   }
 
   void _showSegmentedSheet(BuildContext context, List<ServiceArea> vias) {
@@ -229,6 +230,7 @@ final class _PinnedSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final names = vias.map((v) => v.name).join(' → ');
+    final hasExpressway = vias.any((v) => v.isExpresswayAnchor);
     final km = (verifyPath.distanceM / 1000).toStringAsFixed(1);
     final yuan = verifyPath.tolls.round();
 
@@ -236,25 +238,49 @@ final class _PinnedSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.green.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                '已验真',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: Colors.green.shade800,
-                  fontWeight: FontWeight.w700,
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.green.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '已验真',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: Colors.green.shade800,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
-              ),
+                if (hasExpressway)
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.tertiaryContainer,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      '含城区高架',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onTertiaryContainer,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                '途经服务区：$names',
+                hasExpressway ? '途经点：$names' : '途经服务区：$names',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -300,7 +326,7 @@ final class _PinnedSection extends StatelessWidget {
             OutlinedButton.icon(
               onPressed: onCopy,
               icon: const Icon(Icons.copy),
-              label: const Text('复制服务区名'),
+              label: Text(hasExpressway ? '复制途经点' : '复制服务区名'),
             ),
             TextButton.icon(
               onPressed: onSegmented,

@@ -4,9 +4,10 @@ import 'package:amap_toll_saver/amap_launcher.dart';
 import 'package:amap_toll_saver/location_service.dart';
 import 'package:amap_toll_saver/pages/home_page.dart';
 import 'package:amap_toll_saver/settings.dart';
+import 'package:amap_toll_saver/widgets/plan_card.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' hide Evaluation;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -805,5 +806,82 @@ void main() {
     await tester.tap(find.text('去设置'));
     await tester.pumpAndSettle();
     expect(locationProvider.openedAppSettings, 1);
+  });
+
+  testWidgets('PlanCard renders 含城区高架 badge and 途经点 copy for expressway anchor', (tester) async {
+    final hybridPath = RoutePath(
+      strategy: DrivingStrategy.recommended,
+      fromExpresswayProbe: true,
+      distanceM: 396000,
+      durationS: 16560,
+      tolls: 155,
+      tollDistanceM: 263500,
+      steps: const [
+        RouteStep(
+          roadName: '金城快速路',
+          distanceM: 12000,
+          tolls: 0,
+          cities: ['苏州市', '无锡市', '常州市', '无锡市', '常州市', '滁州市'],
+          points: [LngLat(121.0, 31.5), LngLat(117.6, 32.2)],
+        ),
+      ],
+    );
+    const expressVia = ServiceArea(
+      id: 'EXP:120.452524,31.552734',
+      name: '金城快速路(主线)',
+      location: LngLat(120.452524, 31.552734),
+      address: '金城快速路',
+      isExpresswayAnchor: true,
+    );
+    final plan = PlanResult(
+      Evaluation(
+        path: hybridPath,
+        savedYuan: 102,
+        savedTollYuan: 89,
+        extraEnergyYuan: -13,
+        extraMinutes: 5,
+        generalizedCost: 560,
+        verdict: Verdict.worthIt,
+      ),
+      Pinned(const [expressVia], hybridPath),
+    );
+
+    final launched = <Uri>[];
+    final launcher = AmapLauncher(
+      canLaunch: (uri) async => uri.scheme == 'amapuri',
+      launch: (uri) async {
+        launched.add(uri);
+        return true;
+      },
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: PlanCard(
+              index: 1,
+              plan: plan,
+              origin: const Place('沙溪古镇', LngLat(121.063683, 31.565122)),
+              destination: const Place('三甲村', LngLat(117.608013, 32.279739)),
+              launcher: launcher,
+              onFeedback: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('含城区高架'), findsOneWidget);
+    expect(find.textContaining('策略「高架混跑」'), findsOneWidget);
+    expect(find.text('走廊：苏州市 → 无锡市 → 常州市 → 滁州市'), findsOneWidget);
+    expect(find.text('途经点：金城快速路(主线)'), findsOneWidget);
+    expect(find.text('复制途经点'), findsOneWidget);
+
+    await tester.tap(find.text('拉起高德导航'));
+    await tester.pumpAndSettle();
+    expect(launched, hasLength(1));
+    expect(launched.single.queryParameters['vianames'], '金城快速路(主线)');
   });
 }

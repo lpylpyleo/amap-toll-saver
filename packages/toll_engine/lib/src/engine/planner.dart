@@ -16,6 +16,7 @@ final class PlannerConfig {
     this.carType = CarType.fuel,
     this.plate,
     this.enableAvoidProbe = true,
+    this.enableExpresswayProbe = true,
     this.maxPlans = 3,
     this.maxVerifyAttempts = 4,
     this.searchRadiusM = 50000,
@@ -35,6 +36,9 @@ final class PlannerConfig {
 
   /// 是否在基础策略枚举后追加至多 2 次 `avoidpolygons` 主动探测，挖掘被去重隐藏的平行高速走廊。
   final bool enableAvoidProbe;
+
+  /// 是否从 `strategy=35/36` 中提取免费城区高架/城市快速路，试算至多 2 次「高架 + 高速」混跑方案。
+  final bool enableExpresswayProbe;
 
   /// 最多给几个省钱方案找服务区。
   final int maxPlans;
@@ -206,6 +210,16 @@ final class TripPlanner {
       );
     }
 
+    if (config.enableExpresswayProbe) {
+      await _probeUrbanExpressways(
+        origin: origin,
+        destination: destination,
+        baseline: baseline,
+        allPaths: allPaths,
+        onProgress: onProgress,
+      );
+    }
+
     final deduped = dedupe(allPaths);
 
     final nonHighwayCandidates = deduped
@@ -249,6 +263,48 @@ final class TripPlanner {
       requestCount: api.client.requestCount - startCount,
       computedAt: _now(),
     );
+  }
+
+  Future<void> _probeUrbanExpressways({
+    required Place origin,
+    required Place destination,
+    required RoutePath baseline,
+    required List<RoutePath> allPaths,
+    ProgressCallback? onProgress,
+  }) async {
+    final sourceRoutes = allPaths.where(
+      (p) =>
+          p.strategy == DrivingStrategy.noHighway ||
+          p.strategy == DrivingStrategy.lessToll,
+    );
+    final anchors = extractExpresswayAnchors(
+      sourceRoutes,
+      baseline: baseline.polyline,
+      origin: origin.location,
+      destination: destination.location,
+      maxAnchors: 2,
+    );
+    for (final anchor in anchors) {
+      onProgress?.call('正在探测城区高架混跑（${anchor.roadName}）...');
+      try {
+        final anchorVia = anchor.toVia();
+        final paths = await api.driving(
+          origin.location,
+          destination.location,
+          DrivingStrategy.recommended,
+          waypoints: [anchor.location],
+          fromExpresswayProbe: true,
+          probeVia: anchorVia,
+          originId: origin.poiId,
+          destinationId: destination.poiId,
+          carType: config.carType,
+          plate: config.plate,
+        );
+        allPaths.addAll(paths);
+      } on AmapFailure {
+        // 单个高架锚点若因限行/施工无法通行，跳过而不中断主流程。
+      }
+    }
   }
 
   Future<void> _probeParallelCorridors({
@@ -313,10 +369,21 @@ final class TripPlanner {
     required int planTotal,
     ProgressCallback? onProgress,
   }) async {
-    onProgress?.call('正在为方案 $planIndex/$planTotal 搜索分歧段服务区...');
+    onProgress?.call('正在为方案 $planIndex/$planTotal 搜索分歧段途经点...');
     final segments = divergentSegments(target.polyline, baseline.polyline);
     final rankedPerSegment = <List<ServiceArea>>[];
     final allRawAreas = <ServiceArea>[];
+    final allExpresswayVias = <ServiceArea>[];
+
+    final probeVia = target.probeVia;
+    double? probeViaAlongM;
+    if (probeVia != null && target.polyline.points.length >= 2) {
+      final nearest = target.polyline.nearest(probeVia.location);
+      if (nearest.distanceM <= 1500) {
+        probeViaAlongM = target.polyline.cumulativeM[nearest.index];
+      }
+    }
+    var probeViaAssigned = false;
 
     for (final segment in segments) {
       final samples = samplePoints(target.polyline, segment);
@@ -334,20 +401,67 @@ final class TripPlanner {
         candidate: target.polyline,
         baseline: baseline.polyline,
       );
-      if (ranked.isNotEmpty) {
-        rankedPerSegment.add(ranked);
+      final expressVias = extractExpresswayViasForSegment(
+        target,
+        segment,
+        baseline: baseline.polyline,
+      );
+      allExpresswayVias.addAll(expressVias);
+
+      final segmentHasProbeVia = probeVia != null &&
+          probeViaAlongM != null &&
+          probeViaAlongM >= segment.startM - 1000 &&
+          probeViaAlongM <= segment.endM + 1000;
+
+      final combined = <ServiceArea>[];
+      final seenSeg = <String>{};
+      void addVia(ServiceArea v) {
+        if (seenSeg.add(v.id)) combined.add(v);
       }
+
+      if (segmentHasProbeVia) {
+        // 路线本就是由该高架锚点探测出的，优先拿它做首轮验真，再备选高速服务区与其他高架锚点。
+        addVia(probeVia);
+        probeViaAssigned = true;
+      }
+      for (final area in ranked) {
+        addVia(area);
+      }
+      for (final exp in expressVias) {
+        addVia(exp);
+      }
+      if (combined.isNotEmpty) {
+        rankedPerSegment.add(combined);
+      }
+    }
+
+    if (probeVia != null && !probeViaAssigned && probeViaAlongM != null) {
+      rankedPerSegment.insert(0, [probeVia]);
     }
 
     if (rankedPerSegment.isEmpty) {
       return const NoServiceArea();
     }
 
-    final allRanked = rankServiceAreas(
+    final seenAllIds = <String>{};
+    final allRanked = <ServiceArea>[];
+    for (final area in rankServiceAreas(
       allRawAreas,
       candidate: target.polyline,
       baseline: baseline.polyline,
-    );
+    )) {
+      if (seenAllIds.add(area.id)) {
+        allRanked.add(area);
+      }
+    }
+    if (probeVia != null && seenAllIds.add(probeVia.id)) {
+      allRanked.add(probeVia);
+    }
+    for (final exp in allExpresswayVias) {
+      if (seenAllIds.add(exp.id)) {
+        allRanked.add(exp);
+      }
+    }
     final alongCache = <String, double>{};
     double alongOf(ServiceArea area) => alongCache.putIfAbsent(area.id, () {
           final nearest = target.polyline.nearest(area.location);

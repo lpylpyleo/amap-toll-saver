@@ -47,14 +47,29 @@ jobs:
           flutter analyze
           flutter test
 
+      - name: Compute CI build version
+        id: version
+        run: |
+          MAJOR_MINOR=$(grep '^version:' app/pubspec.yaml | sed -E 's/^version:[[:space:]]*([0-9]+\.[0-9]+).*/\1/')
+          BUILD_NUM=${{ github.run_number }}
+          BUILD_NAME="${MAJOR_MINOR}.${BUILD_NUM}"
+          echo "build_name=${BUILD_NAME}" >> "$GITHUB_OUTPUT"
+          echo "build_number=${BUILD_NUM}" >> "$GITHUB_OUTPUT"
+          echo "Building version ${BUILD_NAME}+${BUILD_NUM}"
+
       - name: Build Android APK (release)
         working-directory: app
-        run: flutter build apk --release
+        run: |
+          flutter build apk --release \
+            --build-name="${{ steps.version.outputs.build_name }}" \
+            --build-number="${{ steps.version.outputs.build_number }}"
+          cp build/app/outputs/flutter-apk/app-release.apk \
+            "build/app/outputs/flutter-apk/amap-toll-saver-v${{ steps.version.outputs.build_name }}.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: amap-toll-saver-apk
-          path: app/build/app/outputs/flutter-apk/app-release.apk
+          name: amap-toll-saver-v${{ steps.version.outputs.build_name }}
+          path: app/build/app/outputs/flutter-apk/amap-toll-saver-v${{ steps.version.outputs.build_name }}.apk
           if-no-files-found: error
           retention-days: 30

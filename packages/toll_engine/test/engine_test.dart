@@ -525,4 +525,126 @@ void main() {
     expect(probe2, hasLength(5)); // 3 on baseline + 2 on alt's divergent segment
     expect(probe2.length, lessThanOrEqualTo(maxAvoidPolygons));
   });
+
+  test('cityChain collapses administrative border oscillation while preserving origin and destination', () {
+    final route1 = RoutePath(
+      strategy: DrivingStrategy.recommended,
+      distanceM: 400000,
+      durationS: 18000,
+      tolls: 193,
+      tollDistanceM: 340000,
+      steps: const [
+        RouteStep(
+          roadName: 'G42沪蓉高速',
+          distanceM: 200000,
+          tolls: 100,
+          cities: ['苏州市', '无锡市', '常州市', '无锡市', '常州市', '镇江市', '南京市', '滁州市'],
+          points: [LngLat(121.0, 31.5), LngLat(118.0, 32.1)],
+        ),
+      ],
+    );
+    expect(
+      route1.cityChain,
+      ['苏州市', '无锡市', '常州市', '镇江市', '南京市', '滁州市'],
+    );
+
+    final route2 = RoutePath(
+      strategy: DrivingStrategy.highwayFirst,
+      distanceM: 410000,
+      durationS: 17500,
+      tolls: 175,
+      tollDistanceM: 330000,
+      steps: const [
+        RouteStep(
+          roadName: 'G40沪陕高速',
+          distanceM: 200000,
+          tolls: 100,
+          cities: ['苏州市', '无锡市', '常州市', '镇江市', '南京市', '滁州市', '合肥市', '滁州市'],
+          points: [LngLat(121.0, 31.5), LngLat(117.6, 32.2)],
+        ),
+      ],
+    );
+    expect(
+      route2.cityChain,
+      ['苏州市', '无锡市', '常州市', '镇江市', '南京市', '合肥市', '滁州市'],
+    );
+  });
+
+  test('isUrbanExpresswayMainline and extractExpresswayAnchors filter ramps, tolled highways, and baseline overlap', () {
+    expect(isUrbanExpresswayMainline('金城快速路'), isTrue);
+    expect(isUrbanExpresswayMainline('长虹高架入口', stepDistanceM: 11500), isTrue);
+    expect(isUrbanExpresswayMainline('长虹高架入口', stepDistanceM: 600), isFalse);
+    expect(isUrbanExpresswayMainline('金城快速路辅路', stepDistanceM: 5000), isFalse);
+    expect(isUrbanExpresswayMainline('南京绕城高速', stepDistanceM: 15000), isFalse);
+
+    final origin = const LngLat(120.0, 30.0);
+    final dest = const LngLat(122.0, 30.0);
+    final baseline = Polyline([
+      for (var i = 0; i <= 100; i++) LngLat(120.0 + i * 0.02, 30.0),
+    ]);
+
+    final noHighwayRoute = RoutePath(
+      strategy: DrivingStrategy.noHighway,
+      distanceM: 200000,
+      durationS: 16000,
+      tolls: 0,
+      tollDistanceM: 0,
+      steps: const [
+        // Overlaps baseline -> should be ignored
+        RouteStep(
+          roadName: '秋石高架路',
+          distanceM: 12000,
+          tolls: 0,
+          cities: ['杭州市'],
+          points: [LngLat(120.2, 30.001), LngLat(120.32, 30.001)],
+        ),
+        // Separate free elevated expressway #1 (longest)
+        RouteStep(
+          roadName: '东内环快速路',
+          distanceM: 18000,
+          tolls: 0,
+          cities: ['无锡市'],
+          points: [LngLat(120.5, 30.15), LngLat(120.7, 30.15)],
+        ),
+        // Short ramp connector (<= 400 m) inside same corridor
+        RouteStep(
+          roadName: '东内环快速路出口',
+          distanceM: 300,
+          tolls: 0,
+          cities: ['无锡市'],
+          points: [LngLat(120.7, 30.15), LngLat(120.703, 30.15)],
+        ),
+        // Intercity normal road separating the two metro expressways
+        RouteStep(
+          roadName: '312国道',
+          distanceM: 25000,
+          tolls: 0,
+          cities: ['常州市'],
+          points: [LngLat(120.703, 30.15), LngLat(121.2, 30.15)],
+        ),
+        // Separate free elevated expressway #2 (>20 km away)
+        RouteStep(
+          roadName: '长虹高架入口',
+          distanceM: 11000,
+          tolls: 0,
+          cities: ['常州市'],
+          points: [LngLat(121.2, 30.15), LngLat(121.35, 30.15)],
+        ),
+      ],
+    );
+
+    final anchors = extractExpresswayAnchors(
+      [noHighwayRoute],
+      baseline: baseline,
+      origin: origin,
+      destination: dest,
+    );
+    expect(anchors, hasLength(2));
+    expect(anchors[0].roadName, '东内环快速路');
+    expect(anchors[1].roadName, '长虹高架');
+    final via = anchors[0].toVia();
+    expect(via.isExpresswayAnchor, isTrue);
+    expect(via.name, '东内环快速路(主线)');
+    expect(via.asPlace.poiId, isNull);
+  });
 }

@@ -584,4 +584,113 @@ void main() {
     expect(report.destination.name, '绍兴北站');
     expect(report.requestCount, 5); // 1 geocode + 4 strategies
   });
+
+  test('TripPlanner probes urban expressways from strategy=35 and pins hybrid route via expressway mainline anchor', () async {
+    final hybridPts = [
+      const LngLat(120.0, 30.0),
+      for (var i = 4; i <= 46; i++) LngLat(120.0 + i * 0.02, 30.12),
+      const LngLat(121.0, 30.0),
+    ];
+    final expressStepPts = [
+      for (var i = 10; i <= 30; i++) LngLat(120.0 + i * 0.02, 30.12),
+    ];
+
+    Map<String, dynamic> hybridPathJson() => {
+          'distance': '400000',
+          'cost': {
+            'duration': '16500',
+            'tolls': '150',
+            'toll_distance': '250000',
+          },
+          'steps': [
+            {
+              'road_name': 'G15沈海高速',
+              'step_distance': '150000',
+              'cost': {'tolls': '75'},
+              'cities': [
+                {'city': '苏州市'}
+              ],
+              'polyline': hybridPts.take(11).map((p) => p.toAmap()).join(';'),
+            },
+            {
+              'road_name': '金城快速路',
+              'step_distance': '15000',
+              'cost': {'tolls': '0'},
+              'cities': [
+                {'city': '无锡市'}
+              ],
+              'polyline': expressStepPts.map((p) => p.toAmap()).join(';'),
+            },
+            {
+              'road_name': 'G42沪蓉高速',
+              'step_distance': '235000',
+              'cost': {'tolls': '75'},
+              'cities': [
+                {'city': '南京市'}
+              ],
+              'polyline': hybridPts.skip(30).map((p) => p.toAmap()).join(';'),
+            },
+          ],
+        };
+
+    final probedWaypoints = <String>[];
+    final mock = MockClient((req) async {
+      final qp = req.url.queryParameters;
+      if (req.url.path == '/v5/direction/driving') {
+        if (qp.containsKey('waypoints')) {
+          probedWaypoints.add(qp['waypoints']!);
+          expect(qp['strategy'], '32');
+          return _jsonOk(_drivingResponse([hybridPathJson()]));
+        }
+        return switch (qp['strategy']) {
+          '32' => _jsonOk(_drivingResponse([
+              _pathJson(
+                distanceM: 430000,
+                durationS: 16200,
+                tolls: 244,
+                road: 'G40沪陕高速',
+                cities: ['苏州市', '南通市', '南京市'],
+                points: baselinePts,
+              ),
+            ])),
+          '35' => _jsonOk(_drivingResponse([
+              {
+                'distance': '390000',
+                'cost': {'duration': '25000', 'tolls': '0', 'toll_distance': '0'},
+                'steps': [
+                  {
+                    'road_name': '金城快速路',
+                    'step_distance': '15000',
+                    'cost': {'tolls': '0'},
+                    'cities': [
+                      {'city': '无锡市'}
+                    ],
+                    'polyline': expressStepPts.map((p) => p.toAmap()).join(';'),
+                  },
+                ],
+              },
+            ])),
+          _ => _jsonOk(_drivingResponse([])),
+        };
+      }
+      // No highway service areas found on this elevated expressway segment.
+      return _jsonOk({'status': '1', 'infocode': '10000', 'pois': <Object?>[]});
+    });
+
+    final planner = TripPlanner(
+      AmapApi(AmapClient(key: 'k', httpClient: mock, sleep: (_) async {})),
+      config: const PlannerConfig(enableAvoidProbe: false),
+    );
+    final report = await planner.planBetween(origin, dest);
+
+    expect(probedWaypoints, isNotEmpty);
+    expect(report.plans, hasLength(1));
+    final plan = report.plans.single;
+    expect(plan.evaluation.path.fromExpresswayProbe, isTrue);
+    expect(plan.evaluation.path.sourceLabel, '高架混跑');
+    expect(plan.pinning, isA<Pinned>());
+    final pinned = plan.pinning as Pinned;
+    expect(pinned.vias.single.isExpresswayAnchor, isTrue);
+    expect(pinned.vias.single.name, '金城快速路(主线)');
+  });
 }

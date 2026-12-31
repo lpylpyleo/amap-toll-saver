@@ -25,7 +25,7 @@
 - 原始 JSON 解析只放在 `packages/toll_engine/lib/src/amap/amap_api.dart`。高德常把空字段返回成空数组 `[]`，解析时必须走安全转换函数，不能直接强转 `String`。
 - `/v5/direction/driving` 的总耗时取 `path.cost.duration`（`path` 根级没有 `duration`），分段距离取 `step.step_distance`（回退 `step.distance`）。
 - 高德 v5 会把总过路费平均摊到每个收费 `step`，所以分段 `cost.tolls` 求和只用于校验总账一致性，不能拿单步元/公里直接判定高价桥隧。
-- `strategy=1` 是「不走收费路段且耗时最少」的单路径旧档位，不用于高速比价；流水线串行枚举 v5 多备选档位 `32`、`34`、`36`、`35`，并在里程 `>= 50 km` 时追加至多 2 次 `strategy=34` + `avoidpolygons` 多块串联方框探测（单框 `3~6 km`，距起终点 `>= 6 km`）。
+- `strategy=1` 是「不走收费路段且耗时最少」的单路径旧档位，不用于高速比价；流水线串行枚举 v5 多备选档位 `32`、`34`、`36`、`35`，并在里程 `>= 50 km` 时追加至多 2 次 `strategy=34` + `avoidpolygons` 多块串联方框探测（单框 `3~6 km`，距起终点 `>= 6 km`），再从 `35/36` 中提取免费城区高架/快速路主线（连续 `>= 4 km`、距起终点 `>= 3 km`、距基准 `> 1500 m`）试算至多 2 次 `strategy=32 + waypoints` 混跑方案。
 - 凡 `tolls == 0` 或 `toll_distance < distance * 0.1` 的路线均属于非高速参考，必须从高速候选排序中排除。基准路线无无法规避限行（`!baseline.restricted`）时，剔除 `restriction == 1` 的候选路线。
 - 服务区周边搜索调用 `/v3/place/around` 时固定传 `types=180300|180301|180302`、`radius=50000`、`offset=25`、`sortrule=distance`，不要同时传 `keywords`（高德对 `keywords` 与 `types` 取交集，会漏掉名称不带「服务区」的站点）；解析层必须按 `typecode` 过滤掉高德父类码 `180300` 连带返回的 `180303` 普通公路驿站，并在排序中优先完整服务区而非 `180302` 停车区。
 - 回环验证必须同时校验里程容差、动态过路费容差（有省过路费时收紧至 `min(10, max(1, 省下过路费 / 2))` 且低于基准）、非高速/限行不退化，以及轨迹双向偏离（`<= 5 km`）与目标分歧段覆盖率（`>= 80%`）。

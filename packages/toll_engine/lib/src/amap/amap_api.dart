@@ -83,9 +83,10 @@ final class ServiceArea {
     required this.location,
     required this.address,
     this.typecode = '',
+    this.isExpresswayAnchor = false,
   });
 
-  /// 高德 POI id。同一服务区的两个方向是两个不同的 POI。
+  /// 高德 POI id（城区高架主线锚点为内部去重标识，不作为高德 POI id 透传）。
   final String id;
   final String name;
   final LngLat location;
@@ -94,12 +95,20 @@ final class ServiceArea {
   /// 高德 POI 分类码（如 `180300` 高速服务区、`180301` 加油站服务区、`180302` 停车区）。
   final String typecode;
 
+  /// 是否为城区高架/城市快速路主线锚点（而非高速服务区 POI）。
+  final bool isExpresswayAnchor;
+
   /// 是否属于小型高速停车区。部分停车区匝道或出口容易诱发绕行，排序优先级低于完整服务区。
   bool get isParkingArea =>
-      typecode.split('|').any((c) => c.trim() == '180302') ||
-      name.contains('停车区');
+      !isExpresswayAnchor &&
+      (typecode.split('|').any((c) => c.trim() == '180302') ||
+          name.contains('停车区'));
 
-  Place get asPlace => Place(name, location, poiId: id);
+  Place get asPlace => Place(
+        name,
+        location,
+        poiId: isExpresswayAnchor || id.isEmpty ? null : id,
+      );
 }
 
 /// 地址既不能地理编码，也搜不到 POI。
@@ -349,6 +358,8 @@ final class AmapApi {
     List<LngLat> waypoints = const [],
     List<List<LngLat>> avoidPolygons = const [],
     bool fromAvoidProbe = false,
+    bool fromExpresswayProbe = false,
+    ServiceArea? probeVia,
     String? originId,
     String? destinationId,
     CarType carType = CarType.fuel,
@@ -394,6 +405,8 @@ final class AmapApi {
           _asMap(rawPath),
           strategy,
           fromAvoidProbe: fromAvoidProbe,
+          fromExpresswayProbe: fromExpresswayProbe,
+          probeVia: probeVia,
         ),
     ];
   }
@@ -445,6 +458,8 @@ final class AmapApi {
     Map<String, dynamic> raw,
     DrivingStrategy strategy, {
     bool fromAvoidProbe = false,
+    bool fromExpresswayProbe = false,
+    ServiceArea? probeVia,
   }) {
     final cost = _asMap(raw['cost']);
     final rawSteps = _asList(raw['steps']);
@@ -459,6 +474,8 @@ final class AmapApi {
       steps: steps,
       restricted: _asInt(raw['restriction']) == 1,
       fromAvoidProbe: fromAvoidProbe,
+      fromExpresswayProbe: fromExpresswayProbe,
+      probeVia: probeVia,
     );
   }
 

@@ -1,3 +1,4 @@
+import 'amap/amap_api.dart';
 import 'geo.dart';
 
 /// 流水线枚举的四档 v5 多备选驾车策略。
@@ -62,6 +63,8 @@ final class RoutePath {
     required this.steps,
     this.restricted = false,
     this.fromAvoidProbe = false,
+    this.fromExpresswayProbe = false,
+    this.probeVia,
   });
 
   /// 返回这条路线的策略。多档策略返回同一路线时，去重保留最先出现的。
@@ -80,8 +83,18 @@ final class RoutePath {
   /// 是否由 `avoidpolygons` 避让探测主动发现。
   final bool fromAvoidProbe;
 
+  /// 是否由「城区高架/城市快速路 + 高速混跑」探测主动发现。
+  final bool fromExpresswayProbe;
+
+  /// 若由城区高架混跑探测发现，记录当时命中的高架主线锚点，供回环验证优先复用。
+  final ServiceArea? probeVia;
+
   /// 供界面和命令行展示的路线来源名称。
-  String get sourceLabel => fromAvoidProbe ? '避让探测' : strategy.label;
+  String get sourceLabel {
+    if (fromExpresswayProbe) return '高架混跑';
+    if (fromAvoidProbe) return '避让探测';
+    return strategy.label;
+  }
 
   /// 拼接全部 step 的折线，去掉相邻重复点。
   late final Polyline polyline = _buildPolyline();
@@ -110,19 +123,40 @@ final class RoutePath {
     return (sum - tolls).abs() < 2.0;
   }
 
-  /// 去掉相邻重复后的途经城市链，用于展示走廊。
+  /// 途经城市链，用于展示走廊。
+  ///
+  /// 除了合并相邻重复外，还会折叠跨省/跨市锯齿边界导致的往返重复（例如
+  /// `无锡市 → 常州市 → 无锡市 → 常州市`），同时保持起点城市在首、终点城市在尾。
   List<String> get cityChain {
-    final chain = <String>[];
+    final raw = <String>[];
     for (final step in steps) {
       for (final city in step.cities) {
         final trimmed = city.trim();
         if (trimmed.isEmpty) continue;
-        if (chain.isEmpty || chain.last != trimmed) {
-          chain.add(trimmed);
+        if (raw.isEmpty || raw.last != trimmed) {
+          raw.add(trimmed);
         }
       }
     }
-    return chain;
+    if (raw.length <= 2) return raw;
+
+    final first = raw.first;
+    final last = raw.last;
+    final result = <String>[first];
+    final seen = <String>{first};
+    if (last != first) {
+      seen.add(last);
+    }
+    for (var i = 1; i < raw.length - 1; i++) {
+      final city = raw[i];
+      if (seen.add(city)) {
+        result.add(city);
+      }
+    }
+    if (last != first) {
+      result.add(last);
+    }
+    return result;
   }
 
   /// 去重指纹：道路名序列（去掉相邻重复和空名）、里程公里数取整、过路费元数取整。

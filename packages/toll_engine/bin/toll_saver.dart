@@ -13,7 +13,7 @@ const _usage = '''
   --energy <元/公里>    每公里油/电成本，默认 0（仅比过路费）
   --cartype <类型>      车辆类型：fuel(0)/ev(1)/phev(2)，默认 fuel
   --plate <车牌号>      可选车牌号（如 浙A12345），用于判断限行
-  --no-probe            关闭 avoidpolygons 平行高速主动探测
+  --no-probe            关闭 avoidpolygons 与城区高架混跑主动探测
   --key <高德Key>       Web 服务 Key（不传则读取环境变量 AMAP_KEY）
   --record <目录>       将每次接口原始响应保存为 JSON 文件，供测试使用
   -h, --help            显示本帮助
@@ -51,6 +51,7 @@ Future<void> main(List<String> args) async {
       carType: parsed.carType,
       plate: parsed.plate,
       enableAvoidProbe: !parsed.noProbe,
+      enableExpresswayProbe: !parsed.noProbe,
     );
     final planner = TripPlanner(AmapApi(client), config: config);
     final report = await planner.plan(

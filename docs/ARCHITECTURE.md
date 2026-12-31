@@ -31,7 +31,7 @@ flowchart LR
 | `AmapError` | `amap/amap_error.dart` | 密封类：限流、额度用完、Key 无效、其他、网络失败 |
 | `Evaluation`、`Verdict` | `engine/evaluate.dart` | 一条路线相对基准的过路费差、能耗差、净省金额、多花分钟和结论 |
 | `Segment` | `engine/divergence.dart` | 候选路线上偏离基准的一段 |
-| `buildCorridorBarrier`、`buildCombinedBarrier` | `engine/probe.dart` | 沿主线与备选分歧段构造多块串联 `avoidpolygons` 避让方框 |
+| `buildCorridorBarrier`、`buildCombinedBarrier`、`extractExpresswayAnchors` | `engine/probe.dart` | 构造 `avoidpolygons` 避让方框，以及提取免费城区高架/城市快速路主线锚点 |
 | `Pinning` | `engine/pinning.dart` | 密封类：已验证、没有服务区、验证失败 |
 | `TripReport` | `engine/planner.dart` | 一次比价的全部结果 |
 
@@ -43,9 +43,12 @@ flowchart LR
 
 旧方案先按城市分走廊，再在走廊内比单位费率。它和核心场景冲突：被隐藏的路线常常和首推路线经过相同城市，只是走平行高速。单位费率最低也不等于总花费最低。
 
-### 精简冗余策略 + `avoidpolygons` 主动探测
+### 精简冗余策略 + `avoidpolygons` 与城区高架混跑探测
 
-实测 10 条国内典型长途线路表明，`37/38` 与 `32/34` 完全重合、`33/39/41/44/45` 亦无新增高速走廊。因此枚举精简为 `32 / 34 / 36 / 35`，将省下的 2 次请求投入 `probe.dart` 的多块串联 `avoidpolygons` 封锁探测（单块窄条会诱发县道局部绕行，多块 `3~6 km` 方框串联才能逼出真正的新平行高速走廊）。
+实测 10 条国内典型长途线路表明，`37/38` 与 `32/34` 完全重合、`33/39/41/44/45` 亦无新增高速走廊。因此枚举精简为 `32 / 34 / 36 / 35`，将省下的请求额度投入两类主动探测：
+
+- `avoidpolygons` 多块串联封锁探测（单块窄条会诱发县道局部绕行，多块 `3~6 km` 方框串联才能逼出真正的新平行高速走廊）；
+- 城区高架/城市快速路混跑探测：复用已拿到的 `35/36` 路线提取免费高架主线走廊（优先出发侧第 1 条及相距 `>= 20 km` 的最长走廊），通过 `strategy=32 + waypoints` 试算「高架 + 高速混跑」方案，并通过轨迹回环验证把高架主线锚点与高速服务区联合钉回高德 App。
 
 ### 按分歧段找服务区与混合补点
 
