@@ -8,9 +8,9 @@
 
 本工具分三步解决：
 
-1. 多策略全量捞取。换多档 `strategy` 调接口，并遍历全部 `route.paths`。便宜方案常藏在 `paths[1]`。
-2. 按综合成本排序。综合成本是 `过路费 + 分钟数 × 时薪 ÷ 60`，只有比首推路线低才值得走。
-3. 服务区途经点钉死路线。在省钱路线和首推路线分开的那一段挑同向高速服务区作途经点，并用 `waypoints` 回环验证总里程与总过路费一致后，再交给高德 App 导航。
+1. 多策略全量捞取 + 避让探测。先用 `32 / 34 / 36 / 35` 四档多备选 `strategy` 调接口并遍历全部 `route.paths`，再用 `avoidpolygons` 多块串联封锁主动逼出隐藏平行高速走廊。
+2. 按综合成本排序。综合成本是 `过路费 + 公里数 × 每公里能耗成本 + 分钟数 × 时薪 ÷ 60`（能耗默认 `0`，可按油车/电车配置，并支持车牌限行判断），只有比首推路线低才值得走。
+3. 服务区途经点钉死路线。在省钱路线和首推路线分开的那一段挑同向完整高速服务区作途经点，并用 `waypoints` 回环验证总里程、总过路费与轨迹覆盖一致后，再交给高德 App 导航。
 
 ## 目录
 
@@ -41,7 +41,7 @@ dart test
 
 ```bash
 cd packages/toll_engine
-AMAP_KEY=你的KEY dart run toll_engine:toll_saver --from 杭州东站 --to 合肥南站 --rate 60
+AMAP_KEY=你的KEY dart run toll_engine:toll_saver --from 杭州东站 --to 合肥南站 --rate 60 --energy 0.6 --cartype fuel
 ```
 
 加 `--record recordings/` 会把每个原始响应存成 JSON 文件，可以拿来当测试样本。`recordings/` 已在 `.gitignore` 里。
